@@ -14,12 +14,11 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const session={get(){try{return JSON.parse(sessionStorage.getItem("sg-game"))}catch(e){return null}},set(v){try{v?sessionStorage.setItem("sg-game",JSON.stringify(v)):sessionStorage.removeItem("sg-game")}catch(e){}}};
 const KIND={C:"Conceptual",B:"Basic application",R:"Reasoning/application"};
 const COURSES={p1:"AP Physics 1",cm:"AP Physics C: Mechanics",em:"AP Physics C: E&M"};
-const LENGTHS={quick:{name:"Quick",n:[5,4,2]},standard:{name:"Standard",n:[10,8,5]},long:{name:"Long",n:[15,12,8]}};
+const LENGTHS={quick:{name:"Quick",n:[4,4,2]},standard:{name:"Standard",n:[8,8,4]}};
 const ROUNDS=[{name:"Rapid Fire",k:"C",pts:100,t:45},{name:"Double Down",k:"B",pts:200,t:90},{name:"Deep Dive",k:"R",pts:300,t:150}];
 
 const param=new URLSearchParams(location.search).get("course");
-const locked=COURSES[param]?param:null;
-let course=locked||(COURSES[store.get("sg-course","")]?store.get("sg-course",""):null);
+let course=COURSES[param]?param:COURSES[store.get("sg-course","")]?store.get("sg-course",""):"p1";
 let D=null,loadErr="",S=null,tick=null;
 const cache={};
 
@@ -73,34 +72,31 @@ function head(label,hot,inGame){
   $("#hdr").textContent=label;$("#hdr").classList.toggle("hot",!!hot);$("#quit").hidden=!inGame;
 }
 
-/* ---------- course choice and loading ---------- */
-function pickView(){
-  head("Choose a course");
-  app.innerHTML=`<section class="card splash"><div class="big" style="font-size:clamp(28px,4vw,40px)">Which course are you studying?</div>
-    <div class="courses">${Object.entries(COURSES).map(([k,n])=>`<button class="btn" data-course="${k}">${esc(n)}</button>`).join("")}</div></section>`;
-}
-async function openCourse(c){
-  course=c;if(!locked)store.set("sg-course",c);D=null;loadErr="";
-  head("Loading");app.innerHTML=`<section class="card splash"><p>Loading ${esc(COURSES[c])} questions…</p></section>`;
-  try{D=await load(c)}catch(e){loadErr=e.message==="old"?"This browser is too old to run the game. Please update Chrome, Edge, Safari or Firefox, then reload.":"The questions didn't load. Check your internet connection, then reload the page."}
+/* ---------- course loading ---------- */
+const loadMsg=e=>e.message==="old"?"This browser is too old to run the game. Please update Chrome, Edge, Safari or Firefox, then reload.":"The questions didn't load. Check your internet connection, then reload the page.";
+async function openCourse(c,saved){
+  if(c===course&&D&&!saved)return;
+  course=c;store.set("sg-course",c);D=null;loadErr="";
+  if(saved){head("Loading");app.innerHTML=`<section class="card splash"><p>Loading…</p></section>`}else setupView();
+  try{const d=await load(c);if(course===c)D=d}catch(e){if(course===c)loadErr=loadMsg(e)}
   if(course!==c)return;
-  const saved=session.get();
   if(D&&saved&&saved.course===c&&saved.rounds){S=saved;render();if(S.view==="q"&&S.timed&&!cur().done)startTimer();return}
   setupView();
 }
 
 /* ---------- setup ---------- */
 function setupView(){
-  stopTimer();S=null;save();
-  if(!course)return pickView();
-  if(!D){head("Setup");app.innerHTML=`<section class="card splash"><p class="err">${esc(loadErr||"Loading…")}</p></section>`;return}
-  head("Setup");
+  stopTimer();S=null;save();head("Setup");
+  const courseSeg=`<div class="field"><span class="lbl">Course</span><div class="seg" id="crs">${Object.entries(COURSES).map(([k,n])=>`<button data-course="${k}" class="${course===k?"on":""}" aria-pressed="${course===k}">${esc(n)}</button>`).join("")}</div></div>`;
+  if(!D){app.innerHTML=`<section class="card"><h2>Set up your study game</h2>${courseSeg}<p class="${loadErr?"err":"note"}">${esc(loadErr||"Loading "+COURSES[course]+" questions…")}</p></section>`;return}
   const nums=unitNums(),avail=nums.filter(u=>D.items.some(q=>q.u===u));
   const p=store.get("sg-setup-"+course,null)||{units:avail,len:"standard",timed:true,frq:true};
+  if(!LENGTHS[p.len])p.len="standard";
   p.units=p.units.filter(u=>avail.includes(u));if(!p.units.length)p.units=avail.slice();
   const best=store.get("sg-best-"+course,0);
   app.innerHTML=`<section class="card">
     <h2>Set up your study game</h2>
+    ${courseSeg}
     <div class="field"><span class="lbl" id="ul">Units</span><div class="units" role="group" aria-labelledby="ul">${nums.map(u=>{const n=D.items.filter(q=>q.u===u).length;
       return `<label class="${n?"":"off"}"><input type="checkbox" id="u${u}" ${n&&p.units.includes(u)?"checked":""} ${n?"":"disabled"}><span>Unit ${u}: ${esc(UN(u))}<small>${n?n+" questions":"Not available yet"}</small></span></label>`}).join("")}</div>
       <div class="trow" style="margin-top:6px"><button class="link" id="all">Select all</button><button class="link" id="none">Clear</button></div></div>
@@ -109,13 +105,12 @@ function setupView(){
     <label class="chk"><input type="checkbox" id="frq" ${p.frq?"checked":""}> Finish with an FRQ practice prompt</label>
     <p id="err" class="err" role="alert"></p>
     <div class="trow"><span class="note">${best?`Your best score: <b>${best}</b>`:"Rounds: Rapid Fire (conceptual), Double Down (basic application), Deep Dive (reasoning)."}</span><span class="sp"></span>
-      ${locked?"":`<button class="link" id="chg">Change course</button>`}<button id="start" class="go big">Start game</button></div>
+      <button id="start" class="go big">Start game</button></div>
   </section>`;
   const segPick=(id,attr,set)=>$(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});set(b.getAttribute(attr))};
   segPick("#len","data-len",v=>p.len=v);segPick("#tm","data-t",v=>p.timed=v==="1");
   $("#all").onclick=()=>avail.forEach(u=>$("#u"+u).checked=true);
   $("#none").onclick=()=>avail.forEach(u=>$("#u"+u).checked=false);
-  if(!locked)$("#chg").onclick=()=>{course=null;D=null;store.set("sg-course","");pickView()};
   $("#start").onclick=()=>{
     p.units=avail.filter(u=>$("#u"+u).checked);p.frq=$("#frq").checked;
     if(!p.units.length){$("#err").textContent="Pick at least one unit.";return}
@@ -258,5 +253,5 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});
 
 /* ---------- boot ---------- */
-if(course)openCourse(course);else pickView();
+{const saved=session.get();openCourse(saved&&COURSES[saved.course]?saved.course:course,saved)}
 })();

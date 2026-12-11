@@ -70,7 +70,6 @@ h2{font-size:21px;margin:0 0 12px;line-height:1.2}
 .splash{text-align:center;padding:clamp(24px,5vw,48px) 16px}
 .splash .big{font-size:clamp(34px,6vw,58px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:4px 0 10px}
 .splash p{font-size:18px;max-width:46ch;margin:0 auto 20px;color:var(--muted)}
-.courses{display:grid;gap:10px;max-width:420px;margin:0 auto}
 .frq ol{padding-left:1.4em;font-size:18px;line-height:1.45}
 .frq li{margin-bottom:8px}
 .frq .stem{font-size:19px;line-height:1.4;margin:0 0 6px}
