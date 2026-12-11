@@ -14,7 +14,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const session={get(){try{return JSON.parse(sessionStorage.getItem("sg-game"))}catch(e){return null}},set(v){try{v?sessionStorage.setItem("sg-game",JSON.stringify(v)):sessionStorage.removeItem("sg-game")}catch(e){}}};
 const KIND={C:"Conceptual",B:"Basic application",R:"Reasoning/application"};
 const COURSES={p1:"AP Physics 1",cm:"AP Physics C: Mechanics",em:"AP Physics C: E&M"};
-const LENGTHS={quick:{name:"Quick",n:[4,4,2]},standard:{name:"Standard",n:[8,8,4]}};
+const LENGTHS={blitz:{name:"Blitz",n:[2,2,1]},quick:{name:"Quick",n:[4,4,2]},standard:{name:"Standard",n:[8,8,4]}};
 const ROUNDS=[{name:"Rapid Fire",k:"C",pts:100,t:45},{name:"Double Down",k:"B",pts:200,t:90},{name:"Deep Dive",k:"R",pts:300,t:150}];
 
 const param=new URLSearchParams(location.search).get("course");
@@ -98,7 +98,7 @@ function setupView(){
     <h2>Set up your study game</h2>
     ${courseSeg}
     <div class="field"><span class="lbl" id="ul">Units</span><div class="units" role="group" aria-labelledby="ul">${nums.map(u=>{const n=D.items.filter(q=>q.u===u).length;
-      return `<label class="${n?"":"off"}"><input type="checkbox" id="u${u}" ${n&&p.units.includes(u)?"checked":""} ${n?"":"disabled"}><span>Unit ${u}: ${esc(UN(u))}<small>${n?n+" questions":"Not available yet"}</small></span></label>`}).join("")}</div>
+      return `<label class="${n?"":"off"}"><input type="checkbox" id="u${u}" ${n&&p.units.includes(u)?"checked":""} ${n?"":"disabled"}><span>Unit ${u}: ${esc(UN(u))}${n?"":"<small>Not available yet</small>"}</span></label>`}).join("")}</div>
       <div class="trow" style="margin-top:6px"><button class="link" id="all">Select all</button><button class="link" id="none">Clear</button></div></div>
     <div class="field"><span class="lbl">Game length</span><div class="seg" id="len">${Object.entries(LENGTHS).map(([k,v])=>`<button data-len="${k}" class="${p.len===k?"on":""}" aria-pressed="${p.len===k}">${v.name}<small>${v.n.join(" + ")} questions</small></button>`).join("")}</div></div>
     <div class="field"><span class="lbl">Timer</span><div class="seg" id="tm"><button data-t="1" class="${p.timed?"on":""}" aria-pressed="${!!p.timed}">On<small>Bonus points for fast answers</small></button><button data-t="0" class="${p.timed?"":"on"}" aria-pressed="${!p.timed}">Off<small>Take your time</small></button></div></div>
